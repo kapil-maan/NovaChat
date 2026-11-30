@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  auth-service:
+    build:
+      context: ./backend/services/auth-service
+      dockerfile: Dockerfile
+    container_name: novachat_auth
+    ports:
+      - "5001:5001"
+    environment:
+      - PORT=5001
+      - AUTH_SERVICE_PORT=5001
+      - MONGO_URI=${MONGO_URI}
+      - JWT_SECRET=${JWT_SECRET}
+    restart: unless-stopped
+    networks:
+      - novachat-net
+
+  messaging-service:
+    build:
+      context: ./backend/services/messaging-service
+      dockerfile: Dockerfile
+    container_name: novachat_messaging
+    ports:
+      - "5002:5002"
+    environment:
+      - PORT=5002
+      - MESSAGING_SERVICE_PORT=5002
+      - MONGO_URI=${MONGO_URI}
+      - JWT_SECRET=${JWT_SECRET}
+    restart: unless-stopped
+    networks:
+      - novachat-net
+
+  api-service:
+    build:
+      context: ./backend/services/api-service
+      dockerfile: Dockerfile
+    container_name: novachat_api
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - API_SERVICE_PORT=5000
+    restart: unless-stopped
+    networks:
+      - novachat-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: novachat_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - NEXT_PUBLIC_AUTH_URL=http://localhost:5001
+      - NEXT_PUBLIC_MESSAGING_URL=http://localhost:5002
+      - NEXT_PUBLIC_API_URL=http://localhost:5000
+    depends_on:
+      - auth-service
+      - messaging-service
+    restart: unless-stopped
+    networks:
+      - novachat-net
+
+networks:
+  novachat-net:
+    driver: bridge
