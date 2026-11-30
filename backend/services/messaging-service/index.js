@@ -5,10 +5,39 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import client from 'prom-client';
 
 dotenv.config();
 const app = express();
 app.use(cors());
+
+// Prometheus Metrics Instrumentation
+const collectDefaultMetrics = client.collectDefaultMetrics;
+collectDefaultMetrics({ prefix: 'novachat_messaging_' });
+
+// Custom metric: Active WebSocket connections
+const activeConnectionsGauge = new client.Gauge({
+  name: 'novachat_active_websocket_connections',
+  help: 'Total count of currently active WebSocket clients'
+});
+
+// Custom metric: Total messages sent counter
+const messagesCounter = new client.Counter({
+  name: 'novachat_messages_sent_total',
+  help: 'Total count of chat messages sent across rooms',
+  labelNames: ['room']
+});
+
+// Health check endpoint
+app.get('/health', (req, res) => {
+  res.json({ status: 'healthy', service: 'messaging-service', timestamp: new Date() });
+});
+
+// Expose Prometheus metrics
+app.get('/metrics', async (req, res) => {
+  res.set('Content-Type', client.register.contentType);
+  res.end(await client.register.metrics());
+});
 
 const server = createServer(app);
 const io = new Server(server, {
@@ -43,6 +72,7 @@ io.use((socket, next) => {
 });
 
 io.on('connection', (socket) => {
+  activeConnectionsGauge.inc();
   console.log(`🔌 User connected: ${socket.user.username} (${socket.id})`);
 
   // Join a specific group chat room
@@ -59,6 +89,9 @@ io.on('connection', (socket) => {
   socket.on('send_message', async (data) => {
     const { room, message } = data;
     
+    // Increment Prometheus message counter
+    messagesCounter.inc({ room: room || 'general' });
+
     const newMessage = new Message({
       room,
       sender: socket.user.username,
@@ -76,6 +109,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
+    activeConnectionsGauge.dec();
     console.log(`❌ User disconnected: ${socket.user.username}`);
   });
 });

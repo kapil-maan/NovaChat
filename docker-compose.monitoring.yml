@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: novachat_prometheus
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./monitoring/prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+    networks:
+      - novachat-net
+
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: novachat_grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - novachat-net
+
+  node-exporter:
+    image: prom/node-exporter:v1.7.0
+    container_name: novachat_node_exporter
+    ports:
+      - "9100:9100"
+    restart: unless-stopped
+    networks:
+      - novachat-net
+
+networks:
+  novachat-net:
+    name: novachat_novachat-net
+    external: true

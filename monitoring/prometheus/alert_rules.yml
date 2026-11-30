@@ -1,0 +1,29 @@
+groups:
+  - name: novachat_alerts
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NovaChat microservice instance {{ $labels.instance }} is down"
+          description: "Service {{ $labels.job }} has been unreachable for more than 1 minute."
+
+      - alert: HighWebSocketConnections
+        expr: novachat_active_websocket_connections > 500
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High concurrent WebSocket connections on {{ $labels.instance }}"
+          description: "Active connections exceeded 500 for over 2 minutes. Consider horizontal pod scaling."
+
+      - alert: HighMemoryUsage
+        expr: process_resident_memory_bytes{job=~"novachat-.*"} > 500000000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node.js microservice high memory consumption"
+          description: "Memory usage on {{ $labels.job }} is above 500MB."

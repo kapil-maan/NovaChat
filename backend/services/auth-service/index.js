@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import client from 'prom-client';
 
 dotenv.config();
 const app = express();
@@ -11,6 +12,21 @@ app.use(express.json());
 app.use(cors());
 
 const PORT = process.env.AUTH_SERVICE_PORT || 5001;
+
+// Collect default Node.js and runtime metrics for Prometheus
+const collectDefaultMetrics = client.collectDefaultMetrics;
+collectDefaultMetrics({ prefix: 'novachat_auth_' });
+
+// Health check endpoint for container orchestrators (Docker / Kubernetes)
+app.get('/health', (req, res) => {
+  res.json({ status: 'healthy', service: 'auth-service', timestamp: new Date() });
+});
+
+// Expose Prometheus metrics
+app.get('/metrics', async (req, res) => {
+  res.set('Content-Type', client.register.contentType);
+  res.end(await client.register.metrics());
+});
 
 // MongoDB Connection
 mongoose.connect(process.env.MONGO_URI)
