@@ -13,9 +13,9 @@
 > 
 > *Instead of building a traditional monolith, I decoupled the platform into an Authentication Service, a real-time Messaging Service, an API Gateway, and a Next.js frontend. This prevents CPU-heavy password hashing from blocking Node.js's single-threaded event loop, keeping WebSocket message delivery sub-100ms.*
 > 
-> *From a DevOps perspective, I containerized all services using Docker, orchestrated them with Docker Compose, automated CI/CD using both Jenkins and GitHub Actions with DevSecOps security scanning, codified the AWS cloud infrastructure using Terraform and CloudFormation, prepared Kubernetes manifests with Horizontal Pod Autoscaling, and instrumented real-time observability using Prometheus and Grafana.*
+> *From a DevOps perspective, I containerized all services using Docker, orchestrated them with Docker Compose, automated CI/CD using both Jenkins and GitHub Actions with DevSecOps security scanning, codified the infrastructure using Terraform (both for local container environments and cloud deployment), prepared Kubernetes manifests with Horizontal Pod Autoscaling, and instrumented real-time observability using Prometheus and Grafana.*
 > 
-> *Because my AWS 6-month promotional tier expired, I am demonstrating the full production workflow locally using Docker, Jenkins inside Docker, and Prometheus/Grafana."*
+> *Because my AWS 6-month promotional tier expired, I chose a cloud-agnostic approach using Terraform and Docker, allowing the entire production-grade stack to run and be demonstrated 100% locally on my machine without any ongoing cloud costs."*
 
 ---
 
@@ -31,16 +31,15 @@ npm test
 ```
 **What to point out:**  
 Show that 3 automated test suites pass:
-1. `DevSecOps Test: bcrypt password hashing and verification` (demonstrating security)
-2. `DevSecOps Test: JWT token signing and verification across microservices` (demonstrating stateless security)
-3. `Microservice Architecture: Port isolation validation` (demonstrating proper port binding to prevent `EADDRINUSE`)
+1. `DevSecOps Test: bcrypt password hashing and verification` (security compliance)
+2. `DevSecOps Test: JWT token signing and verification across microservices` (stateless auth)
+3. `Microservice Architecture: Port isolation validation` (preventing `EADDRINUSE` port collision)
 
 ---
 
 ### Step 2: Show Microservices Running via Docker Compose
-Open Docker Desktop first, then run:
+Make sure Docker Desktop is running, then in `NovaChat`:
 ```bash
-# In the root NovaChat directory
 docker compose up -d --build
 ```
 Check running containers:
@@ -56,34 +55,56 @@ docker ps
 Open your browser:
 - Go to `http://localhost:3000`
 - Open a second incognito browser window at `http://localhost:3000`
-- Register user `kapil` on tab 1 and user `arshiya` on tab 2
+- Register user `kapil` on tab 1 and user `student2` on tab 2
 - Join room `DevOps` on both tabs
-- Type a message from tab 1 and show it appearing instantaneously in tab 2 via WebSockets!
+- Send a message from tab 1 and show it appearing instantaneously in tab 2 via WebSockets!
 
 ---
 
-### Step 3: Demonstrate Observability (Prometheus & Grafana)
+### Step 3: Demonstrate Infrastructure as Code (Terraform)
+Show your teacher that you use **Terraform** as a cloud-agnostic IaC engine:
+
+```bash
+cd terraform/docker
+terraform validate
+terraform plan
+```
+*(Confirms `Success! The configuration is valid.` and shows planned container creation!)*
+
+**What to explain:**
+1. **Why Terraform over CloudFormation:**  
+   *"Ma'am, AWS CloudFormation is proprietary to AWS and locks you into their ecosystem. Terraform is open-source, vendor-agnostic, and can manage local Docker containers, Kubernetes, or any cloud provider using the same HCL syntax and state management engine."*
+2. **Local Docker IaC (`terraform/docker/`):**  
+   Shows how Terraform declares bridge networks and container instances right on your local machine using `kreuzwerker/docker` provider.
+3. **Cloud Production Blueprint (`terraform/aws/`):**  
+   Show [terraform/aws/main.tf](file:///e:/NovaChat/terraform/aws/main.tf) (VPC, Subnet, IGW), [terraform/aws/security_groups.tf](file:///e:/NovaChat/terraform/aws/security_groups.tf) (Security Groups), and [terraform/aws/ec2.tf](file:///e:/NovaChat/terraform/aws/ec2.tf) (EC2 instance).
+4. **The Swap Space Story (Key Viva Talking Point):**  
+   Explain that on AWS Free Tier (`t2.micro`), the 1GB RAM causes Next.js builds to crash via the Linux Out-Of-Memory (OOM) Killer. You solved this in `user_data` by provisioning a 2GB swapfile (`fallocate -l 2G /swapfile`, `mkswap`, `swapon`)!
+
+---
+
+### Step 4: Demonstrate Observability (Prometheus & Grafana)
 In your terminal, start the monitoring stack:
 ```bash
 docker compose -f docker-compose.monitoring.yml up -d
 ```
 1. Open Prometheus at `http://localhost:9090/targets`
-   - Show `auth-service`, `messaging-service`, `api-service`, and `node-exporter` listed as **UP (1/1)**.
+   - Show `auth-service`, `messaging-service`, and `api-service` listed as **UP (1/1)**.
 2. Open Grafana at `http://localhost:3001` (login: `admin` / `admin`):
    - Open the provisioned dashboard: **NovaChat Real-Time Observability**.
-   - Show the live stat gauge: Send 5 messages in chat, and watch the **"Total Chat Messages Broadcasted"** and **"Active WebSocket Connections"** increment in real time!
-   - Explain how `prom-client` in Node.js exposes `/metrics` for Prometheus to scrape every 15 seconds.
+   - Show the live stat gauges: Send 5 messages in chat, and watch the **"Total Chat Messages Broadcasted"** and **"Active WebSocket Connections"** increment in real time!
+   - Explain how `prom-client` in Node.js exposes `/metrics` for Prometheus to scrape.
 
 ---
 
-### Step 4: Demonstrate Jenkins CI/CD in Docker
+### Step 5: Demonstrate Jenkins CI/CD in Docker
 Start the Jenkins container:
 ```bash
 docker compose -f docker-compose.jenkins.yml up -d
 ```
 1. Open `http://localhost:8080` in your browser.
-2. Show the `Jenkinsfile` in your codebase:
-   - Walk your teacher through the 7 declarative stages:
+2. Show the [Jenkinsfile](file:///e:/NovaChat/Jenkinsfile) in your codebase:
+   - Walk through the 7 declarative stages:
      - Stage 1: Checkout
      - Stage 2: Install Dependencies
      - Stage 3: Run Test Suite (`npm test`)
@@ -91,21 +112,6 @@ docker compose -f docker-compose.jenkins.yml up -d
      - Stage 5: Build Container Images
      - Stage 6: Deploy Microservices Stack (`docker compose up -d`)
      - Stage 7: Smoke & Health Checks (`curl http://localhost:5001/health`)
-
----
-
-### Step 5: Walk Through Infrastructure as Code (Terraform)
-Open the `terraform/` folder in VS Code:
-```bash
-cd terraform
-terraform validate
-```
-**What to explain:**
-1. `main.tf`: Defines AWS Provider, VPC (`10.0.0.0/16`), Internet Gateway, and Public Subnet.
-2. `security_groups.tf`: Explains ingress rules for port 22 (SSH), port 3000 (Frontend), port 5001 (Auth), port 5002 (Messaging), port 8080 (Jenkins), port 9090 (Prometheus), port 3001 (Grafana).
-3. `ec2.tf`: Provisions an AWS Free Tier `t2.micro` Ubuntu instance.
-4. **The Swap Memory Story (Key Viva Talking Point):** Show the `user_data` script in `ec2.tf`. Explain that AWS Free Tier `t2.micro` only has 1GB RAM, which causes Next.js builds to crash due to Linux Out-Of-Memory (OOM). You solved this with a 2GB swap space (`fallocate -l 2G /swapfile`, `mkswap`, `swapon`)!
-5. Show `cloudformation/novachat-ec2-stack.yml` to demonstrate that you can provision using AWS CloudFormation as well as Terraform.
 
 ---
 
@@ -121,20 +127,20 @@ Open the `k8s/` folder:
 
 ## ❓ 3. Top 15 Viva Questions & Bulletproof Answers
 
-#### Q1: Why did you separate Auth and Messaging into separate microservices instead of one backend?
+#### Q1: Why did you choose Terraform over AWS CloudFormation?
+> **Answer:** *"CloudFormation is tightly coupled to AWS and uses proprietary JSON/YAML, meaning you cannot use it for on-premise, multi-cloud, or local Docker environments. Terraform is open-source, uses HashiCorp Configuration Language (HCL), supports hundreds of providers (including Docker, Kubernetes, AWS, and Azure), and uses state files to safely preview changes with `terraform plan` before applying them."*
+
+#### Q2: How can Terraform manage Docker containers locally without AWS?
+> **Answer:** *"Terraform has a Docker provider (`kreuzwerker/docker`). Instead of talking to AWS cloud APIs, Terraform communicates directly with our local Docker daemon (via the Docker socket or named pipe). It can declare networks, build images, and manage container lifecycles declaratively on any machine without needing a cloud subscription."*
+
+#### Q3: Why did you separate Auth and Messaging into two microservices instead of one backend?
 > **Answer:** *"Node.js operates on a single-threaded event loop. Password hashing with bcrypt is intentionally CPU-intensive. In a monolith, simultaneous login requests block the event loop, freezing real-time WebSocket packet distribution. Decoupling them ensures the Messaging Service always maintains sub-100ms message delivery regardless of login traffic."*
 
-#### Q2: What is the difference between WebSockets and HTTP Polling?
+#### Q4: What is the difference between WebSockets and HTTP Polling?
 > **Answer:** *"HTTP polling repeatedly opens and closes TCP connections with heavy HTTP headers every few seconds, wasting server bandwidth and CPU cycles even when no new messages exist. WebSockets use an initial HTTP 101 Upgrade handshake, establishing a persistent, bi-directional, full-duplex TCP tunnel with tiny frame headers (2-10 bytes), allowing instant push from server to client."*
 
-#### Q3: How do you authenticate WebSocket connections with JWT?
+#### Q5: How do you authenticate WebSocket connections with JWT?
 > **Answer:** *"During the WebSocket handshake, the client passes the JWT in `socket.handshake.auth.token`. The messaging server intercepts this in an `io.use()` middleware and verifies the cryptographic signature using the shared secret. If valid, the user's identity is attached to the socket (`socket.user = decoded`); if invalid, the handshake is rejected before connection establishment."*
-
-#### Q4: What is Infrastructure as Code (IaC) and why use Terraform?
-> **Answer:** *"IaC means defining and managing infrastructure resources using declarative configuration files rather than clicking manually in cloud consoles. Terraform is cloud-agnostic, uses HashiCorp Configuration Language (HCL), maintains state files (`terraform.tfstate`) to track real-world resources, and provides `terraform plan` to preview changes before applying them."*
-
-#### Q5: How does Terraform compare with AWS CloudFormation?
-> **Answer:** *"CloudFormation is AWS-native and managed (AWS handles the state in the background), whereas Terraform is multi-cloud (AWS, Azure, GCP), open-source, and stores state in state files (or remote S3 backends). I included both Terraform (`.tf`) and CloudFormation (`.yml`) in my project."*
 
 #### Q6: Why did you use multi-stage Docker builds for the Next.js frontend?
 > **Answer:** *"A standard build includes Node.js build tools, TypeScript compilers, and dev dependencies, resulting in a 1GB+ image. A multi-stage Dockerfile builds the app in an intermediate stage and copies only the compiled `.next` production bundle into an Alpine runner stage, reducing image size to under 200MB, improving security and deploy speed."*
@@ -184,6 +190,6 @@ Open the `k8s/` folder:
 | Start monitoring stack | `docker compose -f docker-compose.monitoring.yml up -d` |
 | Start Jenkins in Docker | `docker compose -f docker-compose.jenkins.yml up -d` |
 | Get Jenkins admin password | `docker logs novachat_jenkins` |
-| Validate Terraform code | `cd terraform && terraform validate` |
-| Preview Terraform plan | `cd terraform && terraform plan` |
+| Validate Terraform (Local Docker) | `cd terraform/docker && terraform validate` |
+| Validate Terraform (AWS Cloud) | `cd terraform/aws && terraform validate` |
 | Stop all containers | `docker compose down` |

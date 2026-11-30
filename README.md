@@ -1,6 +1,6 @@
 # NovaChat — Cloud-Native Real-Time Messaging Platform
 
-NovaChat is a containerized, microservices-based real-time group chat platform designed for high-concurrency, low-latency communication. It integrates modern frontend engineering with decoupled Node.js microservices, containerization with Docker, CI/CD automation via Jenkins & GitHub Actions, Infrastructure as Code (IaC) with Terraform & AWS CloudFormation, and observability with Prometheus & Grafana.
+NovaChat is a containerized, microservices-based real-time group chat platform designed for high-concurrency, low-latency communication. It integrates modern frontend engineering with decoupled Node.js microservices, containerization with Docker, CI/CD automation via Jenkins & GitHub Actions, Infrastructure as Code (IaC) with Terraform, and observability with Prometheus & Grafana.
 
 ---
 
@@ -46,8 +46,7 @@ By isolating the **Auth Service** (stateless REST) from the **Messaging Service*
 | **Database** | MongoDB Atlas (Cloud NoSQL) |
 | **Containerization** | Docker, Multi-Stage Dockerfiles, Docker Compose |
 | **CI/CD Automation** | Jenkins (Declarative Pipeline), GitHub Actions |
-| **Infrastructure as Code** | Terraform (HCL), AWS CloudFormation (YAML) |
-| **Cloud Infrastructure** | AWS EC2 (t2.micro / Ubuntu 22.04 LTS), VPC, Security Groups |
+| **Infrastructure as Code** | Terraform (Docker Provider & AWS Provider) |
 | **Container Orchestration** | Kubernetes Manifests (Deployments, Services, Ingress, HPA) |
 | **Monitoring & Observability**| Prometheus, Grafana, Node Exporter |
 | **DevSecOps** | Trivy vulnerability scanner, npm security audit |
@@ -67,14 +66,15 @@ NovaChat/
 │   ├── tests/                  # Automated integration test suite
 │   ├── package.json            # Monorepo backend dependencies
 │   └── .env                    # Environment variables (git-ignored)
-├── cloudformation/             # AWS CloudFormation IaC templates
 ├── frontend/                   # Next.js 16 Web application (Port 3000)
 ├── jenkins/                    # Custom Jenkins container with Docker CLI
 ├── k8s/                        # Kubernetes manifests & HPA autoscaling
 ├── monitoring/
 │   ├── prometheus/             # Prometheus scrape configs & alert rules
 │   └── grafana/                # Provisioned dashboards & Prometheus datasource
-├── terraform/                  # Terraform AWS IaC (VPC, Subnet, SG, EC2)
+├── terraform/                  # Infrastructure as Code
+│   ├── docker/                 # Local Docker IaC (100% Free, No AWS required)
+│   └── aws/                    # Cloud IaC Blueprint (VPC, Subnet, SG, EC2)
 ├── docker-compose.yml          # Core microservices orchestration
 ├── docker-compose.jenkins.yml  # Local Jenkins CI/CD container
 ├── docker-compose.monitoring.yml # Prometheus + Grafana monitoring stack
@@ -88,7 +88,8 @@ NovaChat/
 
 ### Prerequisites
 - [Node.js 20+](https://nodejs.org/) installed
-- [Docker & Docker Compose](https://www.docker.com/) installed
+- [Docker Desktop](https://www.docker.com/) installed
+- [Terraform](https://developer.hashicorp.com/terraform/downloads) installed
 
 ### 1. Quick Start via Docker Compose (Recommended)
 
@@ -113,7 +114,22 @@ NovaChat/
 
 ---
 
-### 2. Running Prometheus & Grafana Monitoring Stack
+### 2. Infrastructure as Code via Terraform (Local Docker Provider)
+
+You can manage and provision the entire multi-container infrastructure using Terraform without needing an AWS account:
+
+```bash
+cd terraform/docker
+terraform init
+terraform validate
+terraform plan
+# terraform apply (provisions containers & bridge network directly via Docker)
+# terraform destroy (cleans up provisioned containers)
+```
+
+---
+
+### 3. Running Prometheus & Grafana Monitoring Stack
 
 1. Spin up the observability cluster:
    ```bash
@@ -129,7 +145,7 @@ NovaChat/
 
 ---
 
-### 3. Running Jenkins CI/CD in Docker
+### 4. Running Jenkins CI/CD in Docker
 
 1. Launch the Jenkins server:
    ```bash
@@ -140,11 +156,11 @@ NovaChat/
    ```bash
    docker logs novachat_jenkins
    ```
-4. Create a new Pipeline job and point it to the local repository or GitHub URL with script path `Jenkinsfile`.
+4. Create a new Pipeline job pointing to your `Jenkinsfile`.
 
 ---
 
-### 4. Running Without Docker (Standard Node.js)
+### 5. Running Without Docker (Standard Node.js)
 
 1. **Install backend dependencies and run tests**:
    ```bash
@@ -167,20 +183,16 @@ NovaChat/
 
 ---
 
-## ☁️ Infrastructure as Code (Terraform & AWS)
+### 6. Cloud IaC Blueprint (Terraform AWS)
 
-Provision an AWS Free-Tier `t2.micro` instance with VPC, Security Groups, and automated Docker bootstrap:
-
+For production cloud deployments, the AWS configuration is codified in `terraform/aws`:
 ```bash
-cd terraform
+cd terraform/aws
 terraform init
 terraform validate
 terraform plan
-# terraform apply (provisions live AWS infrastructure)
-# terraform destroy (cleans up cloud resources to prevent billing)
 ```
-
-> **Memory Optimization Note:** The AWS Free Tier (`t2.micro`) provides only 1GB RAM, which causes Next.js builds to crash due to Linux Out-Of-Memory (OOM). The Terraform `user_data` script automatically provisions a **2GB swapfile** (`/swapfile`), extending virtual memory to 3GB to guarantee smooth builds.
+> **Memory Optimization Note:** The AWS Free Tier (`t2.micro`) provides only 1GB RAM, which causes Next.js builds to crash due to Linux Out-Of-Memory (OOM). The Terraform `user_data` script in [terraform/aws/ec2.tf](file:///e:/NovaChat/terraform/aws/ec2.tf) automatically provisions a **2GB swapfile** (`/swapfile`), extending virtual memory to 3GB to guarantee smooth builds.
 
 ---
 

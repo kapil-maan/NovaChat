@@ -1,0 +1,2 @@
+mongo_uri  = "mongodb+srv://novachat_admin:novachat_admin@cluster0.22vdokj.mongodb.net/novachat?appName=Cluster0"
+jwt_secret = "super_secret_novachat_key_123"
