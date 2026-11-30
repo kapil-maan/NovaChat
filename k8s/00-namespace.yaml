@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: novachat
+  labels:
+    app.kubernetes.io/name: novachat
+    environment: production
