@@ -87,6 +87,9 @@ export default function Home() {
 
   // Connect to Real-time Messaging Service via Socket.IO
   const setupSocket = (authToken: string) => {
+    if (socketRef.current) {
+      socketRef.current.disconnect();
+    }
     const socket = initSocket(authToken);
     socketRef.current = socket;
 
@@ -109,6 +112,16 @@ export default function Home() {
     socket.on('connect_error', (err) => {
       alert(`Connection error: ${err.message}`);
     });
+  };
+
+  const handleLogout = () => {
+    if (socketRef.current) {
+      socketRef.current.disconnect();
+      socketRef.current = null;
+    }
+    setToken(null);
+    setCurrentRoom('');
+    setMessages([]);
   };
 
   // Join a messaging chat channel room
@@ -177,7 +190,16 @@ export default function Home() {
           <span className="text-2xl font-black text-teal-400 tracking-wider">NovaChat</span>
           <span className="text-xs px-2 py-0.5 bg-gray-700 text-gray-300 rounded font-mono">v1.0-Local</span>
         </div>
-        <div className="text-sm text-gray-300">Logged in as: <span className="font-bold text-teal-400">{username}</span></div>
+        <div className="flex items-center space-x-4 text-sm text-gray-300">
+          <span>Logged in as: <span className="font-bold text-teal-400">{username}</span></span>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="px-3 py-1 bg-gray-700 hover:bg-red-600 text-xs font-semibold rounded transition"
+          >
+            Sign Out
+          </button>
+        </div>
       </header>
 
       <div className="flex flex-1 overflow-hidden">
